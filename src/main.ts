@@ -4,6 +4,7 @@ import type { LignePanier, Produit } from "./types.ts";
 import { formatPrix } from "./outils.ts";
 import {
   ajouterAuPanier,
+  quantiteDans,
   retirerDuPanier,
   nombreArticles,
   totalPanier,
@@ -28,6 +29,8 @@ const filtreCategorie = trouver<HTMLSelectElement>("#filtre-categorie");
 let panier: LignePanier[] = [];
 
 function creerCarte(produit: Produit): HTMLElement {
+  const reste = produit.stock - quantiteDans(panier, produit.id);
+
   const carte = document.createElement("article");
   carte.className = "carte";
 
@@ -38,21 +41,30 @@ function creerCarte(produit: Produit): HTMLElement {
   prix.className = "prix";
   prix.textContent = formatPrix(produit.prix);
 
+  const stock = document.createElement("p");
   const bouton = document.createElement("button");
   bouton.type = "button";
+  bouton.textContent = "Ajouter au panier";
 
   if (produit.stock === 0) {
+    stock.textContent = "Rupture de stock";
     bouton.textContent = "Épuisé";
-    bouton.disabled = true;
+  } else if (reste === 0) {
+    stock.textContent = "Tout le stock est dans votre panier";
+    bouton.textContent = "Stock atteint";
+  } else if (reste <= 3) {
+    stock.textContent = `Plus que ${reste} disponible(s)`;
   } else {
-    bouton.textContent = "Ajouter au panier";
-    bouton.addEventListener("click", () => {
-      panier = ajouterAuPanier(panier, produit);
-      afficherPanier();
-    });
+    stock.textContent = `En stock : ${reste}`;
   }
 
-  carte.append(titre, prix, bouton);
+  bouton.disabled = reste === 0;
+  bouton.addEventListener("click", () => {
+    panier = ajouterAuPanier(panier, produit);
+    afficherPanier();
+  });
+
+  carte.append(titre, prix, stock, bouton);
   return carte;
 }
 
@@ -102,10 +114,10 @@ function afficherPanier(): void {
   listePanier.replaceChildren(...panier.map(creerLignePanier));
   zoneTotal.textContent = formatPrix(totalPanier(panier));
   compteur.textContent = String(nombreArticles(panier));
+  afficherCatalogue();
 }
 
 champRecherche.addEventListener("input", afficherCatalogue);
 filtreCategorie.addEventListener("change", afficherCatalogue);
 
-afficherCatalogue();
 afficherPanier();
